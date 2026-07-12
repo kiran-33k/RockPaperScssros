@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Tic Tac Toe</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          slab: ['"Zilla Slab"', 'serif'],
+        },
+        colors: {
+          brand: {
+            red: '#E5383B',
+            redDark: '#BA181B',
+            yellow: '#FFC300',
+            yellowDark: '#E3A400',
+            cream: '#FFFDF9',
+          }
+        },
+        keyframes: {
+          popIn: {
+            '0%': { transform: 'scale(0)', opacity: '0' },
+            '70%': { transform: 'scale(1.15)', opacity: '1' },
+            '100%': { transform: 'scale(1)' },
+          },
+          floatSlow: {
+            '0%, 100%': { transform: 'translateY(0px) rotate(0deg)' },
+            '50%': { transform: 'translateY(-10px) rotate(3deg)' },
+          },
+          fadeUp: {
+            '0%': { opacity: '0', transform: 'translateY(16px)' },
+            '100%': { opacity: '1', transform: 'translateY(0)' },
+          },
+          winPulse: {
+            '0%, 100%': { boxShadow: '0 0 0 0 rgba(229,56,59,0.45)' },
+            '50%': { boxShadow: '0 0 0 10px rgba(229,56,59,0)' },
+          }
+        },
+        animation: {
+          popIn: 'popIn 0.28s cubic-bezier(.2,1.4,.4,1) forwards',
+          floatSlow: 'floatSlow 4s ease-in-out infinite',
+          fadeUp: 'fadeUp 0.5s ease forwards',
+          winPulse: 'winPulse 1.4s ease-in-out infinite',
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+  html, body {
+    height: 100%;
+    overscroll-behavior: none;
+  }
+  body {
+    font-family: 'Zilla Slab', serif;
+  }
+  /* prevent double-tap zoom / accidental selection during play */
+  .no-select {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .screen {
+    min-height: 100dvh;
+  }
+  .cell-mark svg {
+    width: 58%;
+    height: 58%;
+  }
+  /* subtle checker texture in background */
+  .bg-grid {
+    background-image:
+      linear-gradient(rgba(229,56,59,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(229,56,59,0.05) 1px, transparent 1px);
+    background-size: 34px 34px;
+  }
+</style>
+</head>
+
+<body class="bg-brand-cream text-neutral-800 bg-grid">
+
+<!-- ============ WELCOME SCREEN ============ -->
+<section id="welcome-screen" class="screen flex flex-col items-center justify-center px-6 py-10 relative overflow-hidden">
+
+  <!-- decorative floating shapes -->
+  <div class="pointer-events-none select-none absolute -top-6 -left-6 w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-brand-yellow/25 animate-floatSlow"></div>
+  <div class="pointer-events-none select-none absolute bottom-6 -right-8 w-28 h-28 sm:w-40 sm:h-40 rounded-full bg-brand-red/10 animate-floatSlow" style="animation-delay:1.2s"></div>
+
+  <div class="flex flex-col items-center text-center max-w-md w-full animate-fadeUp">
+
+    <!-- Logo -->
+    <div class="mb-6 sm:mb-8 w-32 h-32 sm:w-40 sm:h-40 drop-shadow-md">
+      <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="200" height="200" rx="28" fill="#FFFDF9"/>
+        <!-- grid -->
+        <g stroke="#BA181B" stroke-width="9" stroke-linecap="round">
+          <line x1="70" y1="18" x2="70" y2="182"/>
+          <line x1="130" y1="18" x2="130" y2="182"/>
+          <line x1="18" y1="70" x2="182" y2="70"/>
+          <line x1="18" y1="130" x2="182" y2="130"/>
+        </g>
+        <!-- X -->
+        <g stroke="#E5383B" stroke-width="11" stroke-linecap="round">
+          <line x1="33" y1="33" x2="57" y2="57"/>
+          <line x1="57" y1="33" x2="33" y2="57"/>
+        </g>
+        <g stroke="#E5383B" stroke-width="11" stroke-linecap="round">
+          <line x1="143" y1="143" x2="167" y2="167"/>
+          <line x1="167" y1="143" x2="143" y2="167"/>
+        </g>
+        <!-- O -->
+        <circle cx="100" cy="45" r="16" fill="none" stroke="#FFC300" stroke-width="11"/>
+        <circle cx="155" cy="100" r="16" fill="none" stroke="#FFC300" stroke-width="11"/>
+        <circle cx="45" cy="155" r="16" fill="none" stroke="#FFC300" stroke-width="11"/>
+      </svg>
+    </div>
+
+    <h1 class="font-slab font-bold text-4xl sm:text-5xl md:text-6xl tracking-tight text-neutral-800">
+      Tic <span class="text-brand-red">Tac</span> Toe
+    </h1>
+    <p class="mt-3 font-slab italic text-base sm:text-lg text-neutral-500">
+      Three in a row wins it all.
+    </p>
+
+    <button id="start-btn"
+      class="mt-10 sm:mt-12 group relative font-slab font-semibold text-lg sm:text-xl text-white bg-brand-red hover:bg-brand-redDark active:scale-95 transition-all duration-150 px-10 sm:px-14 py-3.5 sm:py-4 rounded-full shadow-lg shadow-brand-red/30">
+      <span class="relative z-10">Start Game</span>
+      <span class="absolute inset-0 rounded-full bg-brand-yellow scale-0 group-hover:scale-100 transition-transform duration-300 opacity-0 group-hover:opacity-10"></span>
+    </button>
+  </div>
+
+  <p class="absolute bottom-4 text-xs sm:text-sm text-neutral-400 font-slab">Made for mobile, tablet &amp; desktop</p>
+</section>
+
+<!-- ============ MODE SELECT SCREEN ============ -->
+<section id="mode-screen" class="screen hidden flex-col items-center justify-center px-6 py-10">
+  <div class="w-full max-w-md flex flex-col items-center animate-fadeUp">
+
+    <h2 class="font-slab font-bold text-3xl sm:text-4xl text-neutral-800 mb-2 text-center">Choose your match</h2>
+    <p class="font-slab text-neutral-500 mb-9 sm:mb-10 text-center text-sm sm:text-base">Who's sitting across the board?</p>
+
+    <div class="w-full flex flex-col gap-5">
+      <button data-mode="computer"
+        class="mode-btn w-full flex items-center gap-4 sm:gap-5 bg-white border-2 border-brand-red/20 hover:border-brand-red rounded-2xl px-5 sm:px-7 py-4 sm:py-5 shadow-sm hover:shadow-md transition-all active:scale-95">
+        <div class="shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-brand-red/10 flex items-center justify-center">
+          <svg viewBox="0 0 24 24" class="w-6 h-6 sm:w-7 sm:h-7 text-brand-red" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/>
+          </svg>
+        </div>
+        <div class="text-left">
+          <p class="font-slab font-semibold text-lg sm:text-xl text-neutral-800">Play vs Computer</p>
+          <p class="font-slab text-xs sm:text-sm text-neutral-500">Test your skills against the AI</p>
+        </div>
+      </button>
+
+      <button data-mode="friend"
+        class="mode-btn w-full flex items-center gap-4 sm:gap-5 bg-white border-2 border-brand-yellow/40 hover:border-brand-yellowDark rounded-2xl px-5 sm:px-7 py-4 sm:py-5 shadow-sm hover:shadow-md transition-all active:scale-95">
+        <div class="shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-brand-yellow/20 flex items-center justify-center">
+          <svg viewBox="0 0 24 24" class="w-6 h-6 sm:w-7 sm:h-7 text-brand-yellowDark" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+        </div>
+        <div class="text-left">
+          <p class="font-slab font-semibold text-lg sm:text-xl text-neutral-800">Play with Friend</p>
+          <p class="font-slab text-xs sm:text-sm text-neutral-500">Pass the device and battle it out</p>
+        </div>
+      </button>
+    </div>
+
+    <button id="back-to-welcome" class="mt-9 font-slab text-neutral-400 hover:text-brand-red transition-colors text-sm sm:text-base">
+      ← Back
+    </button>
+  </div>
+</section>
+
+<!-- ============ DIFFICULTY SCREEN (computer mode) ============ -->
+<section id="difficulty-screen" class="screen hidden flex-col items-center justify-center px-6 py-10">
+  <div class="w-full max-w-md flex flex-col items-center animate-fadeUp">
+    <h2 class="font-slab font-bold text-3xl sm:text-4xl text-neutral-800 mb-2 text-center">Pick a difficulty</h2>
+    <p class="font-slab text-neutral-500 mb-9 text-center text-sm sm:text-base">How tough should the computer be?</p>
+
+    <div class="w-full flex flex-col gap-4">
+      <button data-diff="easy" class="diff-btn font-slab font-semibold text-lg text-white bg-brand-yellowDark hover:brightness-105 active:scale-95 transition-all rounded-2xl py-4 shadow-sm">Easy</button>
+      <button data-diff="medium" class="diff-btn font-slab font-semibold text-lg text-white bg-brand-red/80 hover:bg-brand-red active:scale-95 transition-all rounded-2xl py-4 shadow-sm">Medium</button>
+      <button data-diff="hard" class="diff-btn font-slab font-semibold text-lg text-white bg-brand-red hover:bg-brand-redDark active:scale-95 transition-all rounded-2xl py-4 shadow-sm">Unbeatable</button>
+    </div>
+
+    <button id="back-to-mode" class="mt-9 font-slab text-neutral-400 hover:text-brand-red transition-colors text-sm sm:text-base">
+      ← Back
+    </button>
+  </div>
+</section>
+
+<!-- ============ GAME SCREEN ============ -->
+<section id="game-screen" class="screen hidden flex-col items-center px-4 py-6 sm:py-8">
+  <div class="w-full max-w-md mx-auto flex flex-col items-center flex-1">
+
+    <!-- header -->
+    <div class="w-full flex items-center justify-between mb-4 sm:mb-6">
+      <button id="game-back-btn" class="w-10 h-10 flex items-center justify-center rounded-full bg-white shadow-sm text-neutral-500 hover:text-brand-red transition-colors active:scale-90">
+        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <h1 class="font-slab font-bold text-xl sm:text-2xl text-neutral-800">Tic <span class="text-brand-red">Tac</span> Toe</h1>
+      <button id="restart-btn" class="w-10 h-10 flex items-center justify-center rounded-full bg-white shadow-sm text-neutral-500 hover:text-brand-red transition-colors active:scale-90">
+        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+    </div>
+
+    <!-- scoreboard -->
+    <div class="w-full grid grid-cols-3 gap-2 sm:gap-3 mb-5 sm:mb-6">
+      <div class="rounded-xl bg-white shadow-sm py-2.5 sm:py-3 text-center border-b-4 border-brand-red">
+        <p id="label-x" class="font-slab text-[11px] sm:text-xs uppercase tracking-wide text-neutral-400">Player X</p>
+        <p id="score-x" class="font-slab font-bold text-xl sm:text-2xl text-brand-red">0</p>
+      </div>
+      <div class="rounded-xl bg-white shadow-sm py-2.5 sm:py-3 text-center border-b-4 border-neutral-300">
+        <p class="font-slab text-[11px] sm:text-xs uppercase tracking-wide text-neutral-400">Draws</p>
+        <p id="score-d" class="font-slab font-bold text-xl sm:text-2xl text-neutral-500">0</p>
+      </div>
+      <div class="rounded-xl bg-white shadow-sm py-2.5 sm:py-3 text-center border-b-4 border-brand-yellow">
+        <p id="label-o" class="font-slab text-[11px] sm:text-xs uppercase tracking-wide text-neutral-400">Player O</p>
+        <p id="score-o" class="font-slab font-bold text-xl sm:text-2xl text-brand-yellowDark">0</p>
+      </div>
+    </div>
+
+    <!-- status -->
+    <div id="status-bar" class="w-full text-center mb-4 sm:mb-5">
+      <p id="status-text" class="font-slab font-medium text-base sm:text-lg text-neutral-600 transition-all">Player X's turn</p>
+    </div>
+
+    <!-- board -->
+    <div id="board" class="no-select w-full max-w-[420px] aspect-square grid grid-cols-3 grid-rows-3 gap-2.5 sm:gap-3 p-2.5 sm:p-3 bg-white rounded-3xl shadow-lg mb-6 sm:mb-8">
+      <!-- 9 cells injected by JS -->
+    </div>
+
+  </div>
+
+  <!-- result overlay -->
+  <div id="result-overlay" class="hidden fixed inset-0 z-20 flex items-center justify-center bg-neutral-900/40 px-6">
+    <div class="bg-brand-cream rounded-3xl shadow-2xl px-8 py-9 sm:px-10 sm:py-10 max-w-xs w-full text-center animate-popIn">
+      <div id="result-icon" class="mx-auto mb-4 w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center"></div>
+      <p id="result-title" class="font-slab font-bold text-2xl sm:text-3xl text-neutral-800 mb-1">Player X Wins!</p>
+      <p id="result-sub" class="font-slab text-neutral-500 mb-7 text-sm sm:text-base">Great game.</p>
+      <div class="flex flex-col gap-3">
+        <button id="play-again-btn" class="font-slab font-semibold text-white bg-brand-red hover:bg-brand-redDark active:scale-95 transition-all rounded-full py-3 shadow-md">Play Again</button>
+        <button id="menu-btn" class="font-slab font-medium text-neutral-500 hover:text-brand-red transition-colors py-1">Back to menu</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- State ----------
+  let mode = null;          // 'computer' | 'friend'
+  let difficulty = 'hard';  // easy | medium | hard
+  let board = Array(9).fill(null);
+  let current = 'X';
+  let gameOver = false;
+  let scores = { X: 0, O: 0, D: 0 };
+  const HUMAN = 'X';
+  const AI = 'O';
+
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  // ---------- Screens ----------
+  const screens = {
+    welcome: document.getElementById('welcome-screen'),
+    mode: document.getElementById('mode-screen'),
+    difficulty: document.getElementById('difficulty-screen'),
+    game: document.getElementById('game-screen'),
+  };
+
+  function showScreen(name){
+    Object.values(screens).forEach(s => {
+      s.classList.add('hidden');
+      s.classList.remove('flex');
+    });
+    screens[name].classList.remove('hidden');
+    screens[name].classList.add('flex');
+  }
+
+  document.getElementById('start-btn').addEventListener('click', () => showScreen('mode'));
+  document.getElementById('back-to-welcome').addEventListener('click', () => showScreen('welcome'));
+  document.getElementById('back-to-mode').addEventListener('click', () => showScreen('mode'));
+  document.getElementById('game-back-btn').addEventListener('click', () => {
+    showScreen(mode === 'computer' ? 'difficulty' : 'mode');
+  });
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      mode = btn.dataset.mode;
+      if (mode === 'computer') {
+        showScreen('difficulty');
+      } else {
+        resetScoresLabelsForFriend();
+        startNewGame();
+        showScreen('game');
+      }
+    });
+  });
+
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      difficulty = btn.dataset.diff;
+      resetScoresLabelsForComputer();
+      startNewGame();
+      showScreen('game');
+    });
+  });
+
+  document.getElementById('restart-btn').addEventListener('click', startNewGame);
+  document.getElementById('play-again-btn').addEventListener('click', () => {
+    hideOverlay();
+    startNewGame();
+  });
+  document.getElementById('menu-btn').addEventListener('click', () => {
+    hideOverlay();
+    showScreen(mode === 'computer' ? 'difficulty' : 'mode');
+  });
+
+  function resetScoresLabelsForComputer(){
+    scores = { X: 0, O: 0, D: 0 };
+    document.getElementById('label-x').textContent = 'You';
+    document.getElementById('label-o').textContent = 'Computer';
+    updateScoreboard();
+  }
+  function resetScoresLabelsForFriend(){
+    scores = { X: 0, O: 0, D: 0 };
+    document.getElementById('label-x').textContent = 'Player X';
+    document.getElementById('label-o').textContent = 'Player O';
+    updateScoreboard();
+  }
+
+  // ---------- Board rendering ----------
+  const boardEl = document.getElementById('board');
+  const cells = [];
+
+  function buildBoard(){
+    boardEl.innerHTML = '';
+    cells.length = 0;
+    for (let i = 0; i < 9; i++){
+      const cell = document.createElement('button');
+      cell.className = 'cell relative flex items-center justify-center rounded-xl sm:rounded-2xl bg-brand-cream hover:bg-neutral-100 transition-colors active:scale-95 border-2 border-brand-red/30';
+      cell.dataset.index = i;
+      cell.addEventListener('click', onCellClick);
+      const markWrap = document.createElement('div');
+      markWrap.className = 'cell-mark w-full h-full flex items-center justify-center';
+      cell.appendChild(markWrap);
+      boardEl.appendChild(cell);
+      cells.push(cell);
+    }
+  }
+  buildBoard();
+
+  function markSVG(player){
+    if (player === 'X'){
+      return `<svg viewBox="0 0 24 24" class="w-full h-full text-brand-red" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>`;
+    }
+    return `<svg viewBox="0 0 24 24" class="w-full h-full text-brand-yellowDark" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="12" cy="12" r="7.5"/></svg>`;
+  }
+
+  function onCellClick(e){
+    const idx = Number(e.currentTarget.dataset.index);
+    if (gameOver || board[idx]) return;
+    if (mode === 'computer' && current !== HUMAN) return;
+
+    placeMark(idx, current);
+
+    const result = evaluateBoard(board);
+    if (result){
+      finishGame(result);
+      return;
+    }
+
+    current = current === 'X' ? 'O' : 'X';
+    updateStatus();
+
+    if (mode === 'computer' && current === AI && !gameOver){
+      setStatusThinking();
+      setTimeout(() => {
+        const move = getAIMove(board, difficulty);
+        if (move !== undefined && !gameOver){
+          placeMark(move, AI);
+          const res2 = evaluateBoard(board);
+          if (res2){
+            finishGame(res2);
+          } else {
+            current = HUMAN;
+            updateStatus();
+          }
+        }
+      }, 450);
+    }
+  }
+
+  function placeMark(idx, player){
+    board[idx] = player;
+    const wrap = cells[idx].querySelector('.cell-mark');
+    wrap.innerHTML = markSVG(player);
+    wrap.classList.add('animate-popIn');
+    cells[idx].disabled = true;
+  }
+
+  function setStatusThinking(){
+    const el = document.getElementById('status-text');
+    el.textContent = "Computer is thinking...";
+    el.classList.remove('text-brand-red','text-brand-yellowDark');
+    el.classList.add('text-neutral-400');
+  }
+
+  function updateStatus(){
+    const el = document.getElementById('status-text');
+    el.classList.remove('text-neutral-400');
+    if (mode === 'computer'){
+      el.textContent = current === HUMAN ? "Your turn" : "Computer's turn";
+    } else {
+      el.textContent = `Player ${current}'s turn`;
+    }
+    el.classList.toggle('text-brand-red', current === 'X');
+    el.classList.toggle('text-brand-yellowDark', current === 'O');
+  }
+
+  // ---------- Game evaluation ----------
+  function evaluateBoard(b){
+    for (const line of WIN_LINES){
+      const [a,c,d] = line;
+      if (b[a] && b[a] === b[c] && b[a] === b[d]){
+        return { winner: b[a], line };
+      }
+    }
+    if (b.every(v => v)) return { winner: null, line: null }; // draw
+    return null;
+  }
+
+  function highlightLine(line){
+    line.forEach(i => {
+      cells[i].classList.add('ring-4','ring-brand-yellow','animate-winPulse');
+    });
+  }
+
+  function finishGame(result){
+    gameOver = true;
+    if (result.winner){
+      scores[result.winner]++;
+      if (result.line) highlightLine(result.line);
+    } else {
+      scores.D++;
+    }
+    updateScoreboard();
+    setTimeout(() => showResult(result), 500);
+  }
+
+  function updateScoreboard(){
+    document.getElementById('score-x').textContent = scores.X;
+    document.getElementById('score-o').textContent = scores.O;
+    document.getElementById('score-d').textContent = scores.D;
+  }
+
+  function showResult(result){
+    const overlay = document.getElementById('result-overlay');
+    const icon = document.getElementById('result-icon');
+    const title = document.getElementById('result-title');
+    const sub = document.getElementById('result-sub');
+
+    if (!result.winner){
+      icon.className = 'mx-auto mb-4 w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center bg-neutral-200';
+      icon.innerHTML = `<svg viewBox="0 0 24 24" class="w-8 h-8 text-neutral-500" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="8" y1="12" x2="16" y2="12"/></svg>`;
+      title.textContent = "It's a Draw!";
+      sub.textContent = "Nobody wins this round.";
+    } else if (mode === 'computer'){
+      const humanWon = result.winner === HUMAN;
+      icon.className = `mx-auto mb-4 w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center ${humanWon ? 'bg-brand-yellow/25' : 'bg-brand-red/10'}`;
+      icon.innerHTML = humanWon
+        ? `<svg viewBox="0 0 24 24" class="w-8 h-8 text-brand-yellowDark" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l2.5 2.5M20 4l-2.5 2.5M12 4v4M8 21h8M12 15v6M6 8h12a6 6 0 0 1-12 0z"/></svg>`
+        : `<svg viewBox="0 0 24 24" class="w-8 h-8 text-brand-red" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>`;
+      title.textContent = humanWon ? "You Win!" : "Computer Wins!";
+      sub.textContent = humanWon ? "Nicely played." : "Better luck next round.";
+    } else {
+      icon.className = `mx-auto mb-4 w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center ${result.winner === 'X' ? 'bg-brand-red/10' : 'bg-brand-yellow/25'}`;
+      icon.innerHTML = `<span class="font-slab font-bold text-2xl ${result.winner === 'X' ? 'text-brand-red' : 'text-brand-yellowDark'}">${result.winner}</span>`;
+      title.textContent = `Player ${result.winner} Wins!`;
+      sub.textContent = "Great game.";
+    }
+
+    overlay.classList.remove('hidden');
+  }
+
+  function hideOverlay(){
+    document.getElementById('result-overlay').classList.add('hidden');
+  }
+
+  // ---------- New game ----------
+  function startNewGame(){
+    board = Array(9).fill(null);
+    current = 'X';
+    gameOver = false;
+    hideOverlay();
+    buildBoard();
+    updateStatus();
+  }
+
+  // ---------- AI ----------
+  function getAIMove(b, level){
+    const empties = b.reduce((acc, v, i) => { if(!v) acc.push(i); return acc; }, []);
+    if (empties.length === 0) return undefined;
+
+    if (level === 'easy'){
+      // 70% random, 30% smart
+      if (Math.random() < 0.7){
+        return empties[Math.floor(Math.random() * empties.length)];
+      }
+      return bestMove(b, AI);
+    }
+    if (level === 'medium'){
+      if (Math.random() < 0.35){
+        return empties[Math.floor(Math.random() * empties.length)];
+      }
+      return bestMove(b, AI);
+    }
+    // hard: unbeatable
+    return bestMove(b, AI);
+  }
+
+  function bestMove(b, player){
+    let bestScore = -Infinity;
+    let move;
+    const opponent = player === 'X' ? 'O' : 'X';
+    for (let i = 0; i < 9; i++){
+      if (!b[i]){
+        b[i] = player;
+        const score = minimax(b, 0, false, player, opponent);
+        b[i] = null;
+        if (score > bestScore){
+          bestScore = score;
+          move = i;
+        }
+      }
+    }
+    return move;
+  }
+
+  function minimax(b, depth, isMax, player, opponent){
+    const res = evaluateBoard(b);
+    if (res){
+      if (res.winner === player) return 10 - depth;
+      if (res.winner === opponent) return depth - 10;
+      return 0;
+    }
+    if (isMax){
+      let best = -Infinity;
+      for (let i = 0; i < 9; i++){
+        if (!b[i]){
+          b[i] = player;
+          best = Math.max(best, minimax(b, depth + 1, false, player, opponent));
+          b[i] = null;
+        }
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (let i = 0; i < 9; i++){
+        if (!b[i]){
+          b[i] = opponent;
+          best = Math.min(best, minimax(b, depth + 1, true, player, opponent));
+          b[i] = null;
+        }
+      }
+      return best;
+    }
+  }
+
+})();
+</script>
+
+</body>
+</html>
